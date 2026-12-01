@@ -18,6 +18,7 @@ import { UserAvatar } from "@/components/shared/user-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMe } from "@/hooks/use-me";
+import { useChatReturnHref } from "@/components/messages/back-to-chat-link";
 import { useParticipationOf } from "@/hooks/use-participation";
 import { useResume } from "@/hooks/use-resume";
 import { useUserReviews } from "@/hooks/use-reviews";
@@ -61,6 +62,8 @@ export function TalentDetail({
   const queryClient = useQueryClient();
   const kyc = useKycGate();
   const { data: me } = useMe();
+  // Opened from a conversation (?chat=<id>): the back arrow returns to it.
+  const chatReturnHref = useChatReturnHref();
 
   const profile = useQuery({
     queryKey: ["candidateProfile", candidateId] as const,
@@ -155,8 +158,8 @@ export function TalentDetail({
       {/* ---- header ------------------------------------------------------ */}
       <div className="flex items-center gap-2">
         <Link
-          href="/dashboard/candidates"
-          aria-label="Back"
+          href={chatReturnHref ?? "/dashboard/candidates"}
+          aria-label={chatReturnHref ? "Back to chat" : "Back"}
           className="rounded-lg p-2 text-brand-900 transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <ArrowLeft aria-hidden="true" className="size-5" />

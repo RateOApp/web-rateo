@@ -1,6 +1,6 @@
 "use client";
 
-import { useSignIn } from "@clerk/nextjs";
+import { useClerk, useSignIn } from "@clerk/nextjs";
 import type { OAuthStrategy } from "@clerk/nextjs/types";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +15,20 @@ import {
 } from "@/lib/clerk";
 import { storePendingReferralCode } from "@/lib/referral-code";
 import { TERMS_VERSION } from "@/lib/terms";
+
+/** Clerk's "a session already exists" refusal, in any of its error shapes. */
+function isSessionExistsError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const e = error as { code?: unknown; message?: unknown; errors?: unknown };
+  if (e.code === "session_exists") return true;
+  if (
+    Array.isArray(e.errors) &&
+    e.errors.some((x) => typeof x === "object" && x !== null && (x as { code?: unknown }).code === "session_exists")
+  ) {
+    return true;
+  }
+  return typeof e.message === "string" && /already signed in/i.test(e.message);
+}
 
 export type SocialButtonsProps = {
   /** Which kind of account to create if this is a first sign-in. */
@@ -81,7 +95,16 @@ function ClerkSocialButtons({
 }: SocialButtonsProps) {
   const gated = termsAccepted === false;
   const { signIn } = useSignIn();
+  const clerk = useClerk();
   const [pending, setPending] = useState<OAuthStrategy | null>(null);
+
+  async function startSso(strategy: OAuthStrategy) {
+    return signIn.sso({
+      strategy,
+      redirectUrl: "/sso-callback",
+      redirectCallbackUrl: "/sso-callback",
+    });
+  }
 
   async function start(strategy: OAuthStrategy) {
     if (gated) return;
@@ -105,11 +128,25 @@ function ClerkSocialButtons({
     }
 
     try {
-      const { error } = await signIn.sso({
-        strategy,
-        redirectUrl: "/sso-callback",
-        redirectCallbackUrl: "/sso-callback",
-      });
+      // `/sso-callback` normally ends the Clerk session, but closing the tab
+      // mid-callback leaves one behind and Clerk then refuses with "You're
+      // already signed in". Clear it first, and retry once if Clerk still says so.
+      if (clerk.session) {
+        try {
+          await clerk.signOut();
+        } catch {
+          // fall through - the retry below covers it
+        }
+      }
+      let { error } = await startSso(strategy);
+      if (error && isSessionExistsError(error)) {
+        try {
+          await clerk.signOut();
+        } catch {
+          // ignore
+        }
+        ({ error } = await startSso(strategy));
+      }
       if (error) {
         toast.error(clerkErrorMessage(error, "Could not start sign-in. Please try again."));
         setPending(null);

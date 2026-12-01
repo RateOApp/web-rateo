@@ -39,8 +39,8 @@ export function ClaimButton({ token, title }: { token: string; title?: string })
             <h2 className="text-lg font-bold text-brand-900">You&rsquo;ve claimed {name}</h2>
             <p className="text-sm text-brand-900">
               {count === 0
-                ? "No candidates are interested yet. We'll let you know as soon as someone is."
-                : `${count} ${count === 1 ? "candidate is" : "candidates are"} already interested. Start reviewing their applications.`}
+                ? "No applications yet. We'll let you know as soon as someone applies."
+                : `${count} ${count === 1 ? "candidate has" : "candidates have"} already applied. Start reviewing their applications.`}
             </p>
             <Link href={`/dashboard/jobs/${data.jobId}/applicants`} className={`mt-1 ${linkCls}`}>
               Review applications

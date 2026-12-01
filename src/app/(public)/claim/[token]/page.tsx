@@ -175,8 +175,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
           {interestCount > 0 ? (
             <Badge className="mt-3 bg-accent-50 text-accent-600">
               <Users aria-hidden="true" />
-              {interestCount} {interestCount === 1 ? "candidate has" : "candidates have"} shown
-              interest
+              {interestCount} {interestCount === 1 ? "candidate has" : "candidates have"} applied
             </Badge>
           ) : null}
 
@@ -185,7 +184,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
               <>
                 <p className="mt-6 text-sm text-muted-foreground">
                   Claiming links this listing to your company so you can review everyone who
-                  registered interest.
+                  applied.
                 </p>
                 <ClaimButton token={token} title={info.jobTitle} />
               </>

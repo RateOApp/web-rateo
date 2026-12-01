@@ -26,7 +26,7 @@ export function RequestRow({ request }: { request: EmployeeRequest }) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<VerifyEmployeeAction | null>(null);
 
-  const name = request.name?.trim() || 'Someone';
+  const name = request.name?.trim() || 'This person';
 
   async function verify(action: VerifyEmployeeAction) {
     if (pending) return;
@@ -38,9 +38,11 @@ export function RequestRow({ request }: { request: EmployeeRequest }) {
         queryClient.invalidateQueries({ queryKey: ['terminatedEmployees'] }),
       ]);
       router.refresh();
-      toast.success(action === 'approve' ? 'Request Approved' : 'Request Rejected', {
+      toast.success(action === 'approve' ? 'Request approved' : 'Request declined', {
         description:
-          action === 'approve' ? 'Employee added successfully.' : 'Request rejected.',
+          action === 'approve'
+            ? `${name} has been added to your team.`
+            : `${name} won't be listed as part of your company.`,
       });
     } catch (caught) {
       toast.error(getApiErrorMessage(caught, 'Failed to process request'));

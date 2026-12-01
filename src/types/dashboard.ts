@@ -44,6 +44,9 @@ export function isApplicationWithdrawable(status: JobApplicantStatus | undefined
 /** "pending" -> "Pending"; missing status -> "Received" (mirrors mobile). */
 export function applicationLabel(status: JobApplicantStatus | undefined): string {
   const value = String(status ?? '').trim() || 'Received';
+  // 'interested' = an imported-job application carried over when the listing
+  // converted. Candidates just see it as a normal pending application.
+  if (value.toLowerCase() === 'interested') return 'Pending';
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 

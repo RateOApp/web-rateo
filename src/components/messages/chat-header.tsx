@@ -30,18 +30,25 @@ export function ChatHeader({
         </Link>
       </Button>
 
-      <UserAvatar
-        user={user ?? { firstName: name }}
-        size="default"
-        className="ml-1 shrink-0 md:ml-2"
-      />
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-brand-900">{name}</p>
-        {subtitle ? (
-          <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
-        ) : null}
-      </div>
+      {/* Name + avatar open the profile sheet, same as the menu button. */}
+      <button
+        type="button"
+        onClick={onOpenProfile}
+        aria-label={`View ${name}'s profile`}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-xl py-1 pr-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <UserAvatar
+          user={user ?? { firstName: name }}
+          size="default"
+          className="ml-1 shrink-0 md:ml-2"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-brand-900">{name}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {subtitle || "Tap to view profile"}
+          </span>
+        </span>
+      </button>
 
       <Button
         type="button"

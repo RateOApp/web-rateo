@@ -67,8 +67,8 @@ export function JobFeed({ user, initialData }: JobFeedProps) {
         job.hasRegisteredInterest ||
         myInterests.data?.some((entry) => entry.job?._id === job._id);
       if (already) {
-        toast.info("Already registered", {
-          description: "You showed interest in this job before",
+        toast.info("Already applied", {
+          description: "You've already applied to this job",
         });
         dismiss(job._id);
         return;
@@ -78,12 +78,12 @@ export function JobFeed({ user, initialData }: JobFeedProps) {
       try {
         const result = await jobsService.expressInterest(job._id);
         if (result.alreadyRegistered) {
-          toast.info("Already registered", {
-            description: "You showed interest in this job before",
+          toast.info("Already applied", {
+            description: "You've already applied to this job",
           });
         } else {
           trackMeta("SubmitApplication");
-          toast.success("Interest registered", {
+          toast.success("Application sent", {
             description: "The company will be notified of your application",
           });
         }
@@ -91,7 +91,7 @@ export function JobFeed({ user, initialData }: JobFeedProps) {
         dismiss(job._id);
       } catch (error) {
         // Registering interest requires verified KYC, same as applying/saving.
-        const message = getApiErrorMessage(error, "Could not register interest");
+        const message = getApiErrorMessage(error, "Could not send application");
         if (/kyc|verif/i.test(message)) kyc.open();
         else toast.error(message);
       } finally {

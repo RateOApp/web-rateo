@@ -40,7 +40,7 @@ export function JobIntentSync() {
           toast.success(
             saved.length
               ? `Saved ${done[0].title} to your jobs`
-              : `Interest registered in ${done[0].title}`,
+              : `Application sent for ${done[0].title}`,
           );
         } else {
           toast.success(`${done.length} jobs saved for you`);

@@ -24,7 +24,9 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { CHAT_RETURN_PARAM } from "@/components/messages/back-to-chat-link";
 import { useChatProfile } from "@/hooks/use-messages";
+import { useMe } from "@/hooks/use-me";
 import { getApiErrorMessage } from "@/lib/api/client";
 import { messagesService } from "@/services/messages";
 
@@ -50,9 +52,14 @@ export function ChatProfileSheet({ userId, open, onOpenChange, blocked }: ChatPr
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const { data: me } = useMe();
   const name = profile ? displayName(profile) : "Profile";
   const isCompany = profile?.role === "company";
-  const profileHref = isCompany ? `/companies/${userId}` : `/dashboard/talent/${userId}`;
+  // Company pages are public; an individual's full profile (/dashboard/talent)
+  // is company-only, so don't offer a link that would just redirect.
+  const canViewFullProfile = isCompany || me?.role === "company";
+  // `?chat=` makes the profile page show a "Back to chat" link to this thread.
+  const profileHref = `${isCompany ? `/companies/${userId}` : `/dashboard/talent/${userId}`}?${CHAT_RETURN_PARAM}=${userId}`;
 
   async function toggleBlock() {
     if (busy) return;
@@ -100,7 +107,7 @@ export function ChatProfileSheet({ userId, open, onOpenChange, blocked }: ChatPr
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
           <SheetHeader>
-            <SheetTitle>User Profile</SheetTitle>
+            <SheetTitle>{isCompany ? "Company" : "Profile"}</SheetTitle>
             <SheetDescription className="sr-only">
               Profile, block and report actions for this conversation.
             </SheetDescription>
@@ -153,12 +160,14 @@ export function ChatProfileSheet({ userId, open, onOpenChange, blocked }: ChatPr
               ) : null}
 
               <div className="flex flex-col gap-2">
-                <Button asChild variant="outline" size="lg" className="h-11 w-full">
-                  <Link href={profileHref} onClick={() => onOpenChange(false)}>
-                    <ExternalLink aria-hidden="true" />
-                    View profile
-                  </Link>
-                </Button>
+                {canViewFullProfile ? (
+                  <Button asChild size="lg" className="h-11 w-full bg-brand-700 text-white">
+                    <Link href={profileHref} onClick={() => onOpenChange(false)}>
+                      <ExternalLink aria-hidden="true" />
+                      View full profile
+                    </Link>
+                  </Button>
+                ) : null}
 
                 <Button
                   type="button"

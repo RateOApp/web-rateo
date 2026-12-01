@@ -255,11 +255,11 @@ export function JobActions({
         refreshInterest();
         if (!result.alreadyRegistered) trackMeta("SubmitApplication");
         if (result.alreadyRegistered) {
-          toast.info("Already registered", {
-            description: "You showed interest in this job before",
+          toast.info("Already applied", {
+            description: "You've already applied to this job",
           });
         } else {
-          toast.success("Interest registered", {
+          toast.success("Application sent", {
             description: "The company will be notified of your application",
           });
         }
@@ -297,7 +297,9 @@ export function JobActions({
       () => {
         setInterestOverride(false);
         refreshInterest();
-        toast.success("Interest withdrawn");
+        toast.success("Application withdrawn", {
+          description: "You can apply again any time while the role is open.",
+        });
       },
     );
   }
@@ -320,7 +322,7 @@ export function JobActions({
             ) : (
               <Send aria-hidden="true" />
             )}
-            {interested ? "Interested ✓ · Withdraw" : "Show interest"}
+            {interested ? "Applied ✓ · Withdraw" : "Apply now"}
           </Button>
         ) : (
           <>
@@ -406,8 +408,8 @@ export function JobActions({
         <RemoveDialog
           open={withdrawOpen}
           busy={pending === "interest"}
-          title="Withdraw interest?"
-          description="The company will no longer see your interest in this job."
+          title="Withdraw your application?"
+          description="The employer will no longer see your application. You can apply again later."
           confirmLabel="Withdraw"
           onOpenChange={(next) => (next ? null : setWithdrawOpen(false))}
           onConfirm={handleWithdrawInterest}

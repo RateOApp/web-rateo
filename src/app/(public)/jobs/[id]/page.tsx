@@ -230,7 +230,7 @@ export default async function JobDetailPage({
                 <span className="flex items-center gap-1.5">
                   <Users aria-hidden="true" className="size-4" />
                   {job.interestCount ?? 0}{" "}
-                  {job.interestCount === 1 ? "professional" : "professionals"} interested
+                  {job.interestCount === 1 ? "applicant" : "applicants"}
                 </span>
               ) : (
                 <span
@@ -250,7 +250,7 @@ export default async function JobDetailPage({
               <div className="mt-4 rounded-xl bg-accent-50 p-4">
                 <p className="text-sm text-brand-900">
                   {job.expectationCopy?.trim() ||
-                    "Show your interest and the company will be notified of your application."}
+                    "Apply and the company will be notified of your application."}
                 </p>
               </div>
             ) : null}

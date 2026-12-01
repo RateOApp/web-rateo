@@ -131,11 +131,11 @@ export function FeedCard({
             <span className="truncate text-xs font-medium text-brand-900">
               {alreadyInterested
                 ? interestCount > 0
-                  ? `${interestCount} interested · You're in`
-                  : "Interested ✓"
+                  ? `${interestCount} ${interestCount === 1 ? "applicant" : "applicants"} · You've applied`
+                  : "Applied ✓"
                 : interestCount > 0
-                  ? `${interestCount} interested`
-                  : "Be the first to show interest"}
+                  ? `${interestCount} ${interestCount === 1 ? "applicant" : "applicants"}`
+                  : "Be the first to apply"}
             </span>
           </span>
         ) : (

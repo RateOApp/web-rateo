@@ -31,9 +31,11 @@ export function ClaimRequests() {
       await candidatesService.verifyEmployee(id, action);
       void queryClient.invalidateQueries({ queryKey: COMPANY_EMPLOYEES_KEY });
       if (action === "approve") {
-        toast.success("Request Approved", { description: "Employee added successfully." });
+        toast.success("Request approved", { description: `${name} has been added to your team.` });
       } else {
-        toast.success("Request Rejected", { description: "Request rejected." });
+        toast.success("Request declined", {
+          description: `${name} won't be listed as part of your company.`,
+        });
       }
     } catch (error) {
       toast.error(getApiErrorMessage(error, `Could not ${action} ${name}`));

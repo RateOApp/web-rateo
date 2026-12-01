@@ -75,7 +75,7 @@ const CLAUSES: Clause[] = [
     paragraphs: [
       "Companies that post job listings on the Service are solely responsible for the accuracy, legality and completeness of those listings, including the role, compensation and requirements described.",
       "Rate’O provides a platform for connecting employers and job seekers but does not guarantee that any application will result in an interview, offer or employment, and is not a party to any employment relationship formed through the Service.",
-      "Some job listings displayed on the Service are imported from public sources, and the associated employer may not yet have a Rate’O account. Registering interest in such a listing does not guarantee a response, and we will attempt to notify the employer of your interest on a best-efforts basis.",
+      "Some job listings displayed on the Service are imported from public sources, and the associated employer may not yet have a Rate’O account. Applying to such a listing does not guarantee a response, and we will attempt to notify the employer of your application on a best-efforts basis.",
     ],
   },
   {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BackToChatLink } from "@/components/messages/back-to-chat-link";
 import { ExternalLink, MapPin, MessageCircle, Star } from "lucide-react";
 import { PageContainer } from "@/components/layout/page-container";
 import { RatingSummary } from "@/components/companies/rating-summary";
@@ -104,6 +106,9 @@ export default async function CompanyDetailPage({
   return (
     <PageContainer>
       <div className="flex flex-col gap-4">
+        <Suspense fallback={null}>
+          <BackToChatLink />
+        </Suspense>
         {/* ---- profile header ------------------------------------------ */}
         <section className="rounded-2xl border border-border bg-white p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">

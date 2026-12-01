@@ -198,8 +198,9 @@ terminatedAt, recoveryDeadline, endedBy, endReason, endMethod, noticeDays, recov
   /users/company/employees/:id/notice/withdraw` → **Notice withdrawn** / **{name}'s
   employment continues as before.**), **End contract** (dialog below).
 - Pending row: **{name} says they're part of your company** + ✓ / ✗ → `POST
-  /users/company/employees/:id/verify { action }` → **Request Approved** / **Employee added
-  successfully.** or **Request Rejected** / **Request rejected.**
+  /users/company/employees/:id/verify { action }` → **Request approved** / **{name} has
+  been added to your team.** or **Request declined** / **{name} won't be listed as part of your
+  company.**
 - Terminated row: chips **Resigned** (`endedBy === 'employee'`), **Gave notice · {n}d** /
   **Immediate**; if `recoverable` countdown **Recover within {d}d {h}h** + **Recover** →
   `POST /users/company/employees/:id/recover` → **Employee recovered** / **The employee has

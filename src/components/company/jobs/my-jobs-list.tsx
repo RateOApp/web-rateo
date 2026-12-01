@@ -140,7 +140,7 @@ function ClaimRow({ claim }: { claim: PendingClaim }) {
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
         <span className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
           <Users aria-hidden="true" className="size-4" />
-          {count} interested
+          {count} {count === 1 ? "applicant" : "applicants"}
         </span>
         <Button asChild size="sm" className="bg-brand-700 text-white">
           <Link href="/dashboard/kyc">Complete verification</Link>
