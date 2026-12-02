@@ -90,6 +90,18 @@ function UpdateJobBody({ onOpenChange, user, item }: Omit<UpdateJobDialogProps, 
     return list.findIndex((entry) => entry.company === item.company && entry.title === item.title);
   }, [item, user.experience]);
 
+  /**
+   * A job linked to a company account on Rate'O: whether it is current and
+   * when it ended are server-owned (End contract / the company), so the
+   * checkbox and end date are hidden and the server ignores them anyway. A
+   * pure pending join request (never verified or ended) may still be removed;
+   * any linked job with real employment cannot, because review sealing reads it.
+   */
+  const stored = index >= 0 ? (user.experience ?? [])[index] : undefined;
+  const isLinked = isEditing && Boolean(stored?.companyId);
+  const canRemove =
+    isEditing && (!isLinked || (!stored?.isVerified && !stored?.endDate && !stored?.endedBy));
+
   async function persist(experience: Experience[]) {
     await usersService.updateProfile({ experience });
     await Promise.all([
@@ -111,14 +123,20 @@ function UpdateJobBody({ onOpenChange, user, item }: Omit<UpdateJobDialogProps, 
     setError(null);
     setSaving('save');
     try {
-      const patch: Experience = {
-        company: company.trim(),
-        title: role.trim(),
-        startDate: new Date(startDate).toISOString(),
-        endDate: current ? null : endDate ? new Date(endDate).toISOString() : null,
-        current,
-        description: description.trim(),
-      };
+      const patch: Experience = isLinked
+        ? {
+            title: role.trim(),
+            startDate: new Date(startDate).toISOString(),
+            description: description.trim(),
+          }
+        : {
+            company: company.trim(),
+            title: role.trim(),
+            startDate: new Date(startDate).toISOString(),
+            endDate: current ? null : endDate ? new Date(endDate).toISOString() : null,
+            current,
+            description: description.trim(),
+          };
 
       const list = [...(user.experience ?? [])];
       if (index >= 0) list[index] = { ...list[index], ...patch };
@@ -230,7 +248,7 @@ function UpdateJobBody({ onOpenChange, user, item }: Omit<UpdateJobDialogProps, 
               />
             </FieldShell>
 
-            {current ? null : (
+            {current || isLinked ? null : (
               <FieldShell id="job-end" label="End date">
                 <Input
                   id="job-end"
@@ -257,14 +275,21 @@ function UpdateJobBody({ onOpenChange, user, item }: Omit<UpdateJobDialogProps, 
             />
           </FieldShell>
 
-          <label className="flex items-center gap-2 text-sm text-brand-900">
-            <Checkbox
-              checked={current}
-              disabled={saving !== null}
-              onCheckedChange={(checked) => setCurrent(checked === true)}
-            />
-            I currently work here
-          </label>
+          {isLinked ? (
+            <p className="text-xs text-muted-foreground">
+              This job is linked to the company on Rate&rsquo;O, so whether you still work here is
+              managed through your employment. To leave, use End contract on your work history.
+            </p>
+          ) : (
+            <label className="flex items-center gap-2 text-sm text-brand-900">
+              <Checkbox
+                checked={current}
+                disabled={saving !== null}
+                onCheckedChange={(checked) => setCurrent(checked === true)}
+              />
+              I currently work here
+            </label>
+          )}
 
           <FormAlert>{error}</FormAlert>
 
@@ -277,7 +302,7 @@ function UpdateJobBody({ onOpenChange, user, item }: Omit<UpdateJobDialogProps, 
               {saving === 'save' ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
               Save changes
             </Button>
-            {isEditing ? (
+            {canRemove ? (
               <Button
                 type="button"
                 variant="ghost"

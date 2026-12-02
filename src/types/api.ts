@@ -36,6 +36,9 @@ export type Experience = {
   endDate?: string | null;
   current?: boolean;
   description?: string;
+  /** Company-confirmed link. Server-owned, like the end-of-contract fields. */
+  isVerified?: boolean;
+  endedBy?: 'company' | 'employee';
 };
 
 export type Education = {
