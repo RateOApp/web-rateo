@@ -84,7 +84,7 @@ export function KycMethodStep({
         className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-6"
       >
         <div>
-          <p className="text-base font-semibold text-brand-900">Verify with team review</p>
+          <p className="text-base font-semibold text-brand-900">Verify with our team (recommended)</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Our team reviews business verifications within 24–48 hours.
           </p>
@@ -134,16 +134,18 @@ export function KycMethodStep({
 
         <Button
           type="submit"
-          className="h-11 w-full bg-brand-700 text-white"
+          className="h-11 w-full bg-brand-700 font-bold text-white"
           disabled={submitting}
         >
           {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
-          Complete Verification
+          Verify with our team
         </Button>
       </form>
 
-      <Button asChild variant="outline" className="h-11 w-full">
-        <Link href="/dashboard/kyc/dojah?flow=business">Try instant verification</Link>
+      {/* Second option, same size as the team button; outlined so team review
+          stays the first, filled choice. */}
+      <Button asChild variant="outline" className="h-11 w-full font-bold">
+        <Link href="/dashboard/kyc/dojah?flow=business">Verify instantly</Link>
       </Button>
     </div>
   );
