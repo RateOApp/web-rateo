@@ -2,10 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileText, Trash2 } from "lucide-react";
+import { FileText, Loader2, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { RemoveDialog } from "@/components/saved/remove-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CardListSkeleton } from "@/components/shared/card-list-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { UserAvatar } from "@/components/shared/user-avatar";
@@ -31,7 +39,20 @@ const TONE_CLASSES = {
   success: "bg-success/10 text-success",
   muted: "bg-muted text-muted-foreground",
   warning: "bg-accent-50 text-accent-600",
+  info: "bg-brand-50 text-brand-700",
+  brand: "bg-brand-700 text-white",
 } as const;
+
+/** "9 Dec" - offers expire within 14 days, so the year is noise. */
+function shortDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+const isOffered = (row: ApplicationRow) =>
+  row.kind === "application" && String(row.application.status).toLowerCase() === "offered";
 
 /**
  * One row of the candidate's Applications list. Imported-job interests are
@@ -70,11 +91,14 @@ export function mergeApplications(
         interest,
       })),
   ];
-  return rows.sort((a, b) => b.sortAt - a.sortAt);
+  // Open offers need an answer, so they float to the top.
+  return rows.sort(
+    (a, b) => Number(isOffered(b)) - Number(isOffered(a)) || b.sortAt - a.sortAt,
+  );
 }
 
 type Target =
-  | { mode: "clear" | "withdraw"; application: JobApplication }
+  | { mode: "clear" | "withdraw" | "accept" | "decline"; application: JobApplication }
   | { mode: "interest"; interest: JobInterest };
 
 export function ApplicationsList() {
@@ -93,6 +117,23 @@ export function ApplicationsList() {
     if (!target || busy) return;
     setBusy(true);
     try {
+      if (target.mode === "accept" || target.mode === "decline") {
+        const { application, mode } = target;
+        const company = jobCompanyName(application.job);
+        if (mode === "accept") {
+          await jobsService.acceptOffer(application.job._id);
+          // Accepting moves employment, so the profile and work history change too.
+          void queryClient.invalidateQueries({ queryKey: ["me"] });
+          void queryClient.invalidateQueries({ queryKey: ["workHistory"] });
+          toast.success(`You've joined ${company}`);
+        } else {
+          await jobsService.declineOffer(application.job._id);
+          toast.success("Offer declined");
+        }
+        void queryClient.invalidateQueries({ queryKey: APPLIED_JOBS_KEY });
+        setTarget(null);
+        return;
+      }
       if (target.mode === "interest") {
         const { interest } = target;
         await jobsService.withdrawInterest(interest.job._id);
@@ -116,7 +157,16 @@ export function ApplicationsList() {
       toast.success(cleared ? "Application removed" : "Application withdrawn");
     } catch (error) {
       const cleared = target.mode === "clear";
-      toast.error(getApiErrorMessage(error, cleared ? "Could not remove" : "Could not withdraw"));
+      const answering = target.mode === "accept" || target.mode === "decline";
+      toast.error(
+        getApiErrorMessage(
+          error,
+          answering ? "Could not update your offer" : cleared ? "Could not remove" : "Could not withdraw",
+        ),
+      );
+      // A 409 (expired / already answered / company unavailable) means the
+      // card on screen is stale - close the dialog and show the truth.
+      if (answering) setTarget(null);
       // The status may have changed under us (e.g. accepted meanwhile).
       void queryClient.invalidateQueries({
         queryKey: target.mode === "interest" ? MY_INTERESTS_KEY : APPLIED_JOBS_KEY,
@@ -153,6 +203,8 @@ export function ApplicationsList() {
               application={row.application}
               onClear={() => setTarget({ mode: "clear", application: row.application })}
               onWithdraw={() => setTarget({ mode: "withdraw", application: row.application })}
+              onAccept={() => setTarget({ mode: "accept", application: row.application })}
+              onDecline={() => setTarget({ mode: "decline", application: row.application })}
             />
           ) : (
             <InterestItem
@@ -164,7 +216,24 @@ export function ApplicationsList() {
         )}
       </ul>
 
-      {target && target.mode !== "clear" ? (
+      {target?.mode === "accept" ? (
+        <AcceptOfferDialog
+          busy={busy}
+          company={jobCompanyName(target.application.job)}
+          onOpenChange={(next) => (next ? null : setTarget(null))}
+          onConfirm={() => void handleConfirm()}
+        />
+      ) : target?.mode === "decline" ? (
+        <RemoveDialog
+          open
+          busy={busy}
+          title="Decline this offer?"
+          description={`${jobCompanyName(target.application.job)} will be told you declined. This can't be undone.`}
+          confirmLabel="Decline offer"
+          onOpenChange={(next) => (next ? null : setTarget(null))}
+          onConfirm={() => void handleConfirm()}
+        />
+      ) : target && target.mode !== "clear" ? (
         <RemoveDialog
           open
           busy={busy}
@@ -183,6 +252,42 @@ export function ApplicationsList() {
         />
       )}
     </>
+  );
+}
+
+function AcceptOfferDialog({
+  company,
+  busy,
+  onOpenChange,
+  onConfirm,
+}: {
+  company: string;
+  busy: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog open onOpenChange={(next) => (busy ? null : onOpenChange(next))}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Accept this offer and join {company}?</DialogTitle>
+          <DialogDescription>
+            {company} will be added to your work history as your current job, and any current job
+            on your work history will be marked as ended. To leave later, you&rsquo;ll need to
+            resign from your work history.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" size="lg" disabled={busy} onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button size="lg" disabled={busy} onClick={onConfirm} className="bg-brand-700 text-white">
+            {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
+            Yes, join {company}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -216,14 +321,66 @@ function ApplicationItem({
   application,
   onClear,
   onWithdraw,
+  onAccept,
+  onDecline,
 }: {
   application: JobApplication;
   onClear: () => void;
   onWithdraw: () => void;
+  onAccept: () => void;
+  onDecline: () => void;
 }) {
   const job = application.job;
   const title = job.title?.trim() || "this role";
   const salary = formatSalaryRange(job.minSalary, job.maxSalary);
+  const status = String(application.status ?? "").toLowerCase();
+
+  if (status === "offered") {
+    const company = jobCompanyName(job);
+    const respondBy = shortDate(application.offerExpiresAt);
+    return (
+      <li className="flex flex-col gap-3 rounded-2xl border-2 border-brand-700 bg-brand-50 p-4">
+        <div className="flex items-center gap-3">
+          <UserAvatar
+            user={{ companyName: company, avatar: job.company?.avatar }}
+            size="lg"
+            className="shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-brand-900">Job offer from {company}</p>
+            <Link
+              href={jobPath(job)}
+              className="block truncate rounded text-sm font-semibold text-brand-700 transition-colors hover:text-brand-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              {job.title?.trim() || "Untitled role"}
+            </Link>
+            {respondBy ? (
+              <p className="text-sm text-muted-foreground">Respond by {respondBy}</p>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="lg"
+            className="flex-1 bg-white"
+            aria-label={`Decline offer for ${title}`}
+            onClick={onDecline}
+          >
+            Decline
+          </Button>
+          <Button
+            size="lg"
+            className="flex-1 bg-brand-700 text-white"
+            aria-label={`Accept offer for ${title}`}
+            onClick={onAccept}
+          >
+            Accept offer
+          </Button>
+        </div>
+      </li>
+    );
+  }
 
   return (
     <li className="flex items-center gap-3 rounded-2xl border border-border bg-white p-4">
@@ -251,6 +408,11 @@ function ApplicationItem({
           <Badge variant="secondary" className="mt-2">
             {job.type.trim()}
           </Badge>
+        ) : null}
+        {status === "shortlisted" ? (
+          <p className="mt-2 text-xs text-muted-foreground">
+            The employer is considering you. This isn&rsquo;t a job offer yet.
+          </p>
         ) : null}
       </div>
 

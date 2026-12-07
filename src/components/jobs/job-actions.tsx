@@ -93,6 +93,9 @@ export function JobActions({
   const canWithdrawApplication =
     applied &&
     (appliedEntry ? isApplicationWithdrawable(appliedEntry.status) : appliedOverride === true);
+  // An open offer must be answered from the Applications tab (withdrawing is
+  // not allowed while an offer is pending).
+  const hasOffer = applied && String(appliedEntry?.status).toLowerCase() === "offered";
   const saved =
     initialSaved || savedLocal || Boolean(savedJobs.data?.some((entry) => entry._id === job._id));
   const interested =
@@ -327,7 +330,13 @@ export function JobActions({
         ) : (
           <>
             <div className="flex items-center gap-2">
-              {canWithdrawApplication ? (
+              {hasOffer ? (
+                <Button asChild size="lg" className="h-11 flex-1 bg-brand-700 text-white">
+                  <Link href="/dashboard/saved?tab=applications">
+                    You have an offer · Respond
+                  </Link>
+                </Button>
+              ) : canWithdrawApplication ? (
                 // Withdrawing stays possible even after the role closes.
                 <Button
                   size="lg"

@@ -17,16 +17,26 @@ export type AppliedJobsResponse = { applications: JobApplication[] };
 export type SavedJobsResponse = { savedJobs: Job[] };
 
 /** Tone of the pill next to an application row. */
-export type ApplicationTone = 'success' | 'muted' | 'warning';
+export type ApplicationTone = 'success' | 'muted' | 'warning' | 'info' | 'brand';
 
 const SUCCESS_STATUSES = ['accepted', 'approved', 'hired', 'received'];
+const MUTED_STATUSES = ['rejected', 'offer_declined', 'offer_expired'];
 /** Only settled applications may be cleared off the Applications tab. */
-const REMOVABLE_STATUSES = ['accepted', 'approved', 'hired', 'rejected'];
+const REMOVABLE_STATUSES = [
+  'accepted',
+  'approved',
+  'hired',
+  'rejected',
+  'offer_declined',
+  'offer_expired',
+];
 
 export function applicationTone(status: JobApplicantStatus | undefined): ApplicationTone {
   const value = String(status ?? '').toLowerCase();
   if (SUCCESS_STATUSES.includes(value)) return 'success';
-  if (value === 'rejected') return 'muted';
+  if (MUTED_STATUSES.includes(value)) return 'muted';
+  if (value === 'offered') return 'brand';
+  if (value === 'shortlisted') return 'info';
   return 'warning';
 }
 
@@ -35,7 +45,7 @@ export function isApplicationRemovable(status: JobApplicantStatus | undefined): 
 }
 
 /** Undecided applications the candidate may still withdraw (server mirrors this). */
-const WITHDRAWABLE_STATUSES = ['interested', 'pending', 'reviewed'];
+const WITHDRAWABLE_STATUSES = ['interested', 'pending', 'reviewed', 'shortlisted'];
 
 export function isApplicationWithdrawable(status: JobApplicantStatus | undefined): boolean {
   return WITHDRAWABLE_STATUSES.includes(String(status ?? '').toLowerCase());
@@ -46,7 +56,17 @@ export function applicationLabel(status: JobApplicantStatus | undefined): string
   const value = String(status ?? '').trim() || 'Received';
   // 'interested' = an imported-job application carried over when the listing
   // converted. Candidates just see it as a normal pending application.
-  if (value.toLowerCase() === 'interested') return 'Pending';
+  const lower = value.toLowerCase();
+  if (lower === 'interested') return 'Pending';
+  const known: Record<string, string> = {
+    shortlisted: 'Shortlisted',
+    offered: 'Job offer',
+    accepted: 'Hired',
+    rejected: 'Not selected',
+    offer_declined: 'Offer declined',
+    offer_expired: 'Offer expired',
+  };
+  if (known[lower]) return known[lower];
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -78,7 +98,7 @@ export const NOTIFICATION_ROUTES: Record<string, string> = {
   message: '/dashboard/messages',
   rating: '/dashboard/ratings',
   account: '/dashboard/profile',
-  application: '/dashboard/saved',
+  application: '/dashboard/saved?tab=applications',
   job_match: '/dashboard',
   employment: '/dashboard/work-history',
   // Fallback only - `notifications-list` routes straight to the imported job

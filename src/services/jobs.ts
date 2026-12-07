@@ -13,7 +13,7 @@ import type {
   StoreIntentsResponse,
 } from '@/types/api';
 import type {
-  ApplicantStatus,
+  ApplicantStatusUpdate,
   JobApplicantRow,
   JobPayload,
   MyJobsResponse,
@@ -75,9 +75,18 @@ export const jobsService = {
     return api.post<ApiMessage>(`/jobs/${id}/apply/withdraw`).then((r) => r.data);
   },
 
-  /** Clear a finalized (accepted/rejected) card from MY Applications list only. */
+  /** Clear a finalized (accepted/rejected/offer declined/expired) card from MY Applications list only. */
   clearApplication(id: string): Promise<ApiMessage> {
     return api.delete<ApiMessage>(`/jobs/${id}/apply`).then((r) => r.data);
+  },
+
+  /** Accept a job offer = become staff at the company (moves employment). */
+  acceptOffer(id: string): Promise<ApiMessage> {
+    return api.post<ApiMessage>(`/jobs/${id}/offer/accept`).then((r) => r.data);
+  },
+
+  declineOffer(id: string): Promise<ApiMessage> {
+    return api.post<ApiMessage>(`/jobs/${id}/offer/decline`).then((r) => r.data);
   },
 
   save(id: string): Promise<ApiMessage> {
@@ -182,13 +191,14 @@ export const jobsService = {
 
   /**
    * `PUT /jobs/:id/applicants/:applicantId`. `applicantId` is the APPLICANT'S
-   * USER ID, not the subdocument `_id`. Accepting converts the applicant into
-   * an employee server-side, which is why it is participation-locked.
+   * USER ID, not the subdocument `_id`. 'shortlisted' (from offered = withdraw
+   * the offer), 'offered' (participation-locked) and 'rejected'. Never
+   * 'accepted' - only the candidate accepting an offer hires.
    */
   updateApplicantStatus(
     jobId: string,
     applicantId: string,
-    status: ApplicantStatus,
+    status: ApplicantStatusUpdate,
   ): Promise<ApiMessage> {
     return api
       .put<ApiMessage>(`/jobs/${jobId}/applicants/${applicantId}`, { status })

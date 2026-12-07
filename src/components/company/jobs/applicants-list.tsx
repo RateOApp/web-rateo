@@ -6,8 +6,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, Pencil, Users } from "lucide-react";
 import { toast } from "sonner";
 
-import { AcceptDialog } from "@/components/company/jobs/accept-dialog";
 import { ApplicantRow } from "@/components/company/jobs/applicant-row";
+import { OfferDialog, WithdrawOfferDialog } from "@/components/company/jobs/offer-dialog";
 import { useKycGate, useParticipationLock } from "@/components/dashboard/dashboard-providers";
 import { BulletList } from "@/components/shared/bullet-list";
 import { CardListSkeleton } from "@/components/shared/card-list-skeleton";
@@ -21,16 +21,49 @@ import { formatDate, formatSalaryRange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { jobsService } from "@/services/jobs";
 import { isImportedJob, type Job } from "@/types/api";
-import type { ApplicantStatus, JobApplicantRow } from "@/types/company-jobs";
+import type { ApplicantStatusUpdate, JobApplicantRow } from "@/types/company-jobs";
 
 const FILTERS = [
   { value: "all", label: "All" },
   { value: "pending", label: "Pending" },
-  { value: "accepted", label: "Accepted" },
-  { value: "rejected", label: "Rejected" },
+  { value: "shortlisted", label: "Shortlisted" },
+  { value: "offered", label: "Offer sent" },
+  { value: "accepted", label: "Hired" },
+  { value: "closed", label: "Closed" },
 ] as const;
 
 type Filter = (typeof FILTERS)[number]["value"];
+
+/** Collapse the stored statuses into the filter buckets. */
+function bucketOf(status: string | undefined): Exclude<Filter, "all"> | "other" {
+  switch (status ?? "pending") {
+    case "pending":
+    case "interested":
+    case "reviewed":
+      return "pending";
+    case "shortlisted":
+      return "shortlisted";
+    case "offered":
+      return "offered";
+    case "accepted":
+      return "accepted";
+    case "rejected":
+    case "offer_declined":
+    case "offer_expired":
+      return "closed";
+    default:
+      return "other";
+  }
+}
+
+type PendingOffer = { applicantId: string; name: string };
+
+function applicantName(row: { applicant: { firstName?: string; lastName?: string } }) {
+  return (
+    [row.applicant.firstName, row.applicant.lastName].filter(Boolean).join(" ").trim() ||
+    "Candidate"
+  );
+}
 
 function JobSummary({ job, applicants }: { job: Job; applicants: number }) {
   const salary = formatSalaryRange(job.minSalary, job.maxSalary);
@@ -124,9 +157,9 @@ function JobSummary({ job, applicants }: { job: Job; applicants: number }) {
  * The applicants list for one job.
  *
  * Status changes are optimistic against `['jobApplicants', id]` and roll back
- * on failure. Accepting hires the candidate, so it asks first, pre-empts an
- * overdue participation lock, and refreshes `['companyEmployees']` - the list
- * the new employee shows up in.
+ * on failure. Pipeline: pending -> shortlisted -> offered -> (candidate accepts
+ * = hired). Sending an offer asks first and pre-empts a KYC / overdue
+ * participation gate; the company never sends 'accepted'.
  */
 export function ApplicantsList({ jobId }: { jobId: string }) {
   const queryClient = useQueryClient();
@@ -137,7 +170,8 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
   const { data, isLoading, isError } = useJobApplicants(jobId);
 
   const [filter, setFilter] = useState<Filter>("all");
-  const [pendingAccept, setPendingAccept] = useState<string | null>(null);
+  const [pendingOffer, setPendingOffer] = useState<PendingOffer | null>(null);
+  const [pendingWithdraw, setPendingWithdraw] = useState<PendingOffer | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const rows = useMemo(
@@ -148,20 +182,27 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: rows.length };
     for (const row of rows) {
-      const status = row.status ?? "pending";
-      map[status] = (map[status] ?? 0) + 1;
+      const bucket = bucketOf(row.status);
+      map[bucket] = (map[bucket] ?? 0) + 1;
     }
     return map;
   }, [rows]);
 
   const visible = useMemo(
-    () => (filter === "all" ? rows : rows.filter((row) => (row.status ?? "pending") === filter)),
+    () => (filter === "all" ? rows : rows.filter((row) => bucketOf(row.status) === filter)),
     [rows, filter],
   );
 
   const mutation = useMutation({
-    mutationFn: ({ applicantId, status }: { applicantId: string; status: ApplicantStatus }) =>
-      jobsService.updateApplicantStatus(jobId, applicantId, status),
+    mutationFn: ({
+      applicantId,
+      status,
+    }: {
+      applicantId: string;
+      status: ApplicantStatusUpdate;
+      name: string;
+      withdraw?: boolean;
+    }) => jobsService.updateApplicantStatus(jobId, applicantId, status),
 
     onMutate: async ({ applicantId, status }) => {
       setBusyId(applicantId);
@@ -174,6 +215,18 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
         ),
       );
       return { previous };
+    },
+
+    onSuccess: (_data, { status, name, withdraw }) => {
+      if (status === "shortlisted") {
+        toast.success(
+          withdraw
+            ? `Offer to ${name} withdrawn. They're back on your shortlist.`
+            : `${name} shortlisted. We've let them know.`,
+        );
+      } else if (status === "offered") {
+        toast.success(`Offer sent to ${name}.`);
+      }
     },
 
     onError: (error, _variables, context) => {
@@ -192,20 +245,33 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
     },
   });
 
-  function handleAcceptRequest(applicantId: string) {
+  function handleOfferRequest(applicantId: string, name: string) {
     if (!kyc.requireVerified()) return;
     if (lock.isOverdue) {
       lock.open();
       return;
     }
-    setPendingAccept(applicantId);
+    setPendingOffer({ applicantId, name });
   }
 
-  function confirmAccept() {
-    const applicantId = pendingAccept;
-    setPendingAccept(null);
-    if (!applicantId) return;
-    mutation.mutate({ applicantId, status: "accepted" });
+  function confirmOffer() {
+    const target = pendingOffer;
+    setPendingOffer(null);
+    if (!target) return;
+    mutation.mutate({ applicantId: target.applicantId, name: target.name, status: "offered" });
+  }
+
+  function confirmWithdraw() {
+    const target = pendingWithdraw;
+    setPendingWithdraw(null);
+    if (!target) return;
+    // Back to the shortlist: 'shortlisted' from 'offered' withdraws the offer.
+    mutation.mutate({
+      applicantId: target.applicantId,
+      name: target.name,
+      status: "shortlisted",
+      withdraw: true,
+    });
   }
 
   const job = jobQuery.data && !isImportedJob(jobQuery.data) ? jobQuery.data : null;
@@ -253,7 +319,11 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={Users}
-          title={rows.length === 0 ? "No applicants yet" : `No ${filter} applicants`}
+          title={
+            rows.length === 0
+              ? "No applicants yet"
+              : `No ${FILTERS.find((entry) => entry.value === filter)?.label.toLowerCase() ?? ""} applicants`
+          }
           description={
             rows.length === 0
               ? "Applicants will show up here as soon as they apply."
@@ -262,29 +332,46 @@ export function ApplicantsList({ jobId }: { jobId: string }) {
         />
       ) : (
         <ul className="flex flex-col gap-3">
-          {visible.map((row) => (
-            <ApplicantRow
-              key={row.applicant._id}
-              jobId={jobId}
-              applicant={row.applicant}
-              status={row.status ?? "pending"}
-              employmentEnded={Boolean(row.employmentEnded)}
-              busy={busyId === row.applicant._id}
-              onAccept={() => handleAcceptRequest(row.applicant._id)}
-              onDecline={() =>
-                // The mobile app sends 'declined', which no reader understands;
-                // 'rejected' is the value the server and every list filter use.
-                mutation.mutate({ applicantId: row.applicant._id, status: "rejected" })
-              }
-            />
-          ))}
+          {visible.map((row) => {
+            const name = applicantName(row);
+            return (
+              <ApplicantRow
+                key={row.applicant._id}
+                jobId={jobId}
+                applicant={row.applicant}
+                status={row.status ?? "pending"}
+                employmentEnded={Boolean(row.employmentEnded)}
+                offerExpiresAt={row.offerExpiresAt}
+                busy={busyId === row.applicant._id}
+                onShortlist={() =>
+                  mutation.mutate({ applicantId: row.applicant._id, name, status: "shortlisted" })
+                }
+                onSendOffer={() => handleOfferRequest(row.applicant._id, name)}
+                onWithdrawOffer={() => setPendingWithdraw({ applicantId: row.applicant._id, name })}
+                onReject={() =>
+                  // 'rejected' is the value the server and every list filter use.
+                  mutation.mutate({ applicantId: row.applicant._id, name, status: "rejected" })
+                }
+              />
+            );
+          })}
         </ul>
       )}
 
-      <AcceptDialog
-        open={Boolean(pendingAccept)}
-        onOpenChange={(next) => (next ? null : setPendingAccept(null))}
-        onConfirm={confirmAccept}
+      <OfferDialog
+        open={pendingOffer !== null}
+        onOpenChange={(next) => (next ? null : setPendingOffer(null))}
+        onConfirm={confirmOffer}
+        candidateName={pendingOffer?.name ?? "this candidate"}
+        jobTitle={job?.title?.trim() || "this role"}
+        busy={mutation.isPending}
+      />
+
+      <WithdrawOfferDialog
+        open={pendingWithdraw !== null}
+        onOpenChange={(next) => (next ? null : setPendingWithdraw(null))}
+        onConfirm={confirmWithdraw}
+        candidateName={pendingWithdraw?.name ?? "This candidate"}
         busy={mutation.isPending}
       />
     </div>

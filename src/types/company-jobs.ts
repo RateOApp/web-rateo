@@ -33,8 +33,24 @@ export type JobPayload = {
   status?: JobStatus;
 };
 
-/** The three statuses this UI writes. Older rows may carry other values. */
-export type ApplicantStatus = 'pending' | 'accepted' | 'rejected' | (string & {});
+/**
+ * Stored applicant statuses. This UI only ever WRITES 'shortlisted', 'offered'
+ * and 'rejected' - 'accepted' is set by the candidate accepting an offer.
+ */
+export type ApplicantStatus =
+  | 'pending'
+  | 'interested'
+  | 'reviewed'
+  | 'shortlisted'
+  | 'offered'
+  | 'accepted'
+  | 'rejected'
+  | 'offer_declined'
+  | 'offer_expired'
+  | (string & {});
+
+/** The statuses the company UI is allowed to send. */
+export type ApplicantStatusUpdate = 'shortlisted' | 'offered' | 'rejected';
 
 /**
  * The applicant projection `getJobApplicants` populates: a trimmed user plus a
@@ -64,6 +80,9 @@ export type JobApplicantRow = {
   /** Server-derived: application was accepted but the employment has since ended. */
   employmentEnded?: boolean;
   appliedAt?: string;
+  shortlistedAt?: string | null;
+  offeredAt?: string | null;
+  offerExpiresAt?: string | null;
 };
 
 /** `GET /jobs/company/myjobs` answers a bare array; some builds wrap it. */

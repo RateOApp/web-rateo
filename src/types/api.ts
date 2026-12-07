@@ -240,9 +240,13 @@ export type JobCompany = {
 export type JobApplicantStatus =
   | 'pending'
   | 'reviewed'
+  | 'interested'
   | 'shortlisted'
+  | 'offered'
   | 'accepted'
   | 'rejected'
+  | 'offer_declined'
+  | 'offer_expired'
   | 'withdrawn'
   | (string & {});
 
@@ -370,6 +374,9 @@ export type JobApplication = {
   _id: string;
   status?: JobApplicantStatus;
   appliedAt?: string;
+  shortlistedAt?: string | null;
+  offeredAt?: string | null;
+  offerExpiresAt?: string | null;
   job: Job;
 };
 

@@ -2,11 +2,11 @@ import { api } from '@/lib/api/client';
 import type {
   ApiMessage,
   Job,
-  JobApplicantStatus,
   TopRatedResponse,
   User,
   UsersResponse,
 } from '@/types/api';
+import type { ApplicantStatusUpdate } from '@/types/company-jobs';
 import type {
   CandidatePreferences,
   CompanyEmployeesResponse,
@@ -125,7 +125,7 @@ export const candidatesService = {
   updateApplicantStatus(
     jobId: string,
     applicantId: string,
-    status: JobApplicantStatus,
+    status: ApplicantStatusUpdate,
   ): Promise<ApiMessage> {
     return api
       .put<ApiMessage>(
