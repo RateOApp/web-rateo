@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import { MetaPixel } from "@/components/analytics/meta-pixel";
 import { Providers } from "@/providers/providers";
 import "./globals.css";
@@ -22,6 +22,10 @@ const gaId = process.env.NEXT_PUBLIC_GA_ID?.trim();
 // Meta (Facebook) Pixel ID. Inlined at build time; unset locally / on previews
 // and no pixel script is rendered.
 const metaPixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim();
+
+// Google Tag Manager container ID (GTM-XXXXXXX). Inlined at build time; unset
+// locally / on previews and no GTM script is rendered.
+const gtmId = process.env.NEXT_PUBLIC_GTM_ID?.trim();
 
 export const metadata: Metadata = {
   metadataBase: new URL(appUrl),
@@ -61,6 +65,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${jakarta.variable} h-full`}>
+      {gtmId ? <GoogleTagManager gtmId={gtmId} /> : null}
       <body className="flex min-h-dvh flex-col bg-background text-foreground antialiased">
         <Providers>{children}</Providers>
         {metaPixelId ? <MetaPixel pixelId={metaPixelId} /> : null}
